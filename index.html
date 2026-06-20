@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>哈吉米的天气预报</title>
+    <style>
+        :root {
+            --bg: #f0f4f8;
+            --card-bg: #ffffff;
+            --text: #2d3748;
+            --text-secondary: #718096;
+            --accent: #0078D4;
+            --accent-hover: #005A9E;
+            --border: #e2e8f0;
+            --shadow: 0 4px 20px rgba(0,0,0,0.08);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Microsoft YaHei UI', 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 440px;
+            background: var(--card-bg);
+            border-radius: 24px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+            overflow: hidden;
+            animation: slideIn 0.5s ease;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 下载横幅 */
+        .download-banner {
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            color: white;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .download-banner-text {
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .download-btn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .download-btn:hover {
+            background: var(--accent-hover);
+            transform: scale(1.05);
+        }
+
+        .download-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* 头部 */
+        .header {
+            padding: 20px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .header-title {
+            font-size: 20px;
+            font-weight: bold;
+            color: var(--text);
+        }
+
+        .header-buttons { display: flex; gap: 8px; }
+
+        .btn {
+            width: 44px; height: 44px;
+            border: none; border-radius: 12px;
+            cursor: pointer; font-size: 20px;
+            background: var(--bg);
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        .btn:hover { background: var(--accent); color: white; transform: scale(1.05); }
+        .btn:active { transform: scale(0.95); }
+
+        .tooltip {
+            position: absolute;
+            bottom: -35px; left: 50%;
+            transform: translateX(-50%);
+            background: #333; color: white;
+            padding: 4px 12px; border-radius: 6px;
+            font-size: 11px; white-space: nowrap;
+            opacity: 0; pointer-events: none;
+            transition: opacity 0.2s;
+        }
+
+        .btn:hover .tooltip { opacity: 1; }
+
+        .region-display { text-align: center; padding: 8px; font-size: 14px; color: var(--text-secondary); }
+        .update-time { text-align: center; font-size: 11px; color: #a0aec0; padding-bottom: 4px; }
+
+        .weather-card {
+            margin: 12px 20px; padding: 24px;
+            background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+            border-radius: 20px; text-align: center;
+            box-shadow: var(--shadow);
+        }
+
+        .weather-icon { font-size: 72px; line-height: 1; }
+        .weather-temp { font-size: 56px; font-weight: bold; color: var(--text); line-height: 1; }
+        .weather-desc { font-size: 18px; color: var(--text-secondary); margin-top: 4px; }
+
+        .weather-details { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; text-align: left; }
+        .detail-item { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; }
+        .detail-label { color: var(--text-secondary); }
+        .detail-value { font-weight: bold; color: var(--text); }
+
+        .forecast-title { font-size: 15px; font-weight: bold; color: var(--text); padding: 8px 24px; }
+        .forecast-container { display: flex; gap: 6px; padding: 0 20px 20px; overflow-x: auto; scrollbar-width: none; }
+        .forecast-container::-webkit-scrollbar { display: none; }
+
+        .forecast-card {
+            flex: 1; min-width: 52px;
+            background: var(--bg); border-radius: 12px;
+            padding: 10px 6px; text-align: center;
+            transition: all 0.2s;
+        }
+
+        .forecast-card:hover { background: #e0f2fe; transform: translateY(-2px); }
+        .forecast-day { font-size: 11px; font-weight: bold; color: var(--text); }
+        .forecast-icon { font-size: 28px; margin: 4px 0; }
+        .forecast-desc { font-size: 10px; color: var(--text-secondary); }
+        .forecast-temp { font-size: 11px; font-weight: bold; color: var(--text); }
+
+        .cat-container { display: flex; align-items: center; justify-content: flex-end; padding: 8px 20px 16px; gap: 4px; }
+        .cat-canvas { width: 100px; height: 65px; }
+        .cat-text { font-size: 10px; color: #a0aec0; }
+
+        .footer { text-align: center; font-size: 10px; color: #a0aec0; padding: 8px 20px 16px; }
+
+        /* 弹窗 */
+        .modal-overlay {
+            display: none; position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5); z-index: 1000;
+            justify-content: center; align-items: center;
+        }
+
+        .modal-overlay.active { display: flex; }
+
+        .modal {
+            background: white; border-radius: 20px;
+            width: 90%; max-width: 420px; max-height: 80vh;
+            overflow: hidden; display: flex; flex-direction: column;
+            animation: modalIn 0.3s ease;
+        }
+
+        @keyframes modalIn {
+            from { transform: scale(0.9); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .modal-header { padding: 16px 20px; font-size: 16px; font-weight: bold; border-bottom: 1px solid var(--border); }
+        .modal-body { flex: 1; overflow-y: auto; padding: 12px 16px; }
+
+        .locate-btn {
+            width: 100%; padding: 12px;
+            background: var(--accent); color: white;
+            border: none; border-radius: 10px;
+            font-size: 14px; cursor: pointer; margin-bottom: 12px;
+        }
+        .locate-btn:hover { background: var(--accent-hover); }
+
+        .section-title { font-size: 13px; font-weight: bold; color: var(--text); margin: 8px 0 4px; }
+        .option-list { display: flex; flex-wrap: wrap; gap: 6px; }
+
+        .option-btn {
+            padding: 8px 14px; border: 1px solid var(--border);
+            border-radius: 8px; background: white;
+            cursor: pointer; font-size: 13px; transition: all 0.2s;
+        }
+
+        .option-btn:hover { border-color: var(--accent); background: #e0f2fe; }
+        .option-btn.selected { background: var(--accent); color: white; border-color: var(--accent); }
+
+        .selection-info { text-align: center; font-size: 13px; color: var(--accent); padding: 8px; font-weight: bold; }
+
+        .modal-footer { padding: 12px 16px; display: flex; gap: 10px; border-top: 1px solid var(--border); }
+        .modal-btn { flex: 1; padding: 10px; border: none; border-radius: 10px; font-size: 14px; cursor: pointer; transition: all 0.2s; }
+        .btn-cancel { background: #e2e8f0; color: var(--text); }
+        .btn-confirm { background: var(--accent); color: white; }
+        .btn-confirm:hover { background: var(--accent-hover); }
+
+        /* 下载弹窗 */
+        .download-modal-content {
+            text-align: center;
+            padding: 30px;
+        }
+
+        .download-icon {
+            font-size: 60px;
+            margin-bottom: 16px;
+        }
+
+        .download-title {
+            font-size: 20px;
+            font-weight: bold;
+            color: var(--text);
+            margin-bottom: 8px;
+        }
+
+        .download-subtitle {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 20px;
+        }
+
+        .download-progress {
+            width: 100%;
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 20px 0;
+        }
+
+        .download-progress-bar {
+            height: 100%;
+            background: var(--accent);
+            border-radius: 4px;
+            width: 0%;
+            transition: width 0.3s;
+        }
+
+        .download-status {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 8px;
+        }
+
+        .download-complete {
+            display: none;
+            color: #38a169;
+            font-weight: bold;
+            margin-top: 16px;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #2d3748; --card-bg: #1a202c;
+                --text: #e2e8f0; --text-secondary: #a0aec0;
+                --border: #4a5568; --shadow: 0 4px 20px rgba(0,0,0,0.3);
+            }
+            .weather-card { background: linear-gradient(135deg, #1e3a5f 0%, #2d4a6f 100%); }
+            .option-btn { background: #2d3748; border-color: #4a5568; }
+            .modal { background: #1a202c; }
+            .btn-cancel { background: #4a5568; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <!-- 下载横幅 -->
+        <div class="download-banner">
+            <span class="download-banner-text">💻 想要桌面应用？</span>
+            <button class="download-btn" onclick="startDownload()">📥 下载桌面版</button>
+        </div>
+
+        <!-- 头部 -->
+        <div class="header">
+            <span class="header-title">🌤️ 哈吉米的天气预报</span>
+            <div class="header-buttons">
+                <button class="btn" onclick="openSelector()">
+                    📍<span class="tooltip">更换地区</span>
+                </button>
+                <button class="btn" onclick="updateWeather()">
+                    🔄<span class="tooltip">刷新天气</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="region-display" id="regionDisplay">📍 加载中...</div>
+        <div class="update-time" id="updateTime"></div>
+
+        <div class="weather-card" id="weatherCard">
+            <div class="weather-icon" id="weatherIcon">🌤️</div>
+            <div class="weather-temp" id="weatherTemp">--°C</div>
+            <div class="weather-desc" id="weatherDesc">加载中...</div>
+            <div class="weather-details" id="weatherDetails"></div>
+        </div>
+
+        <div class="forecast-title">📅 7天天气预报</div>
+        <div class="forecast-container" id="forecastContainer"></div>
+
+        <div class="cat-container">
+            <canvas class="cat-canvas" id="catCanvas" width="100" height="65"></canvas>
+            <span class="cat-text">呼呼~ 💤</span>
+        </div>
+
+        <div class="footer">💡 点击📍切换地区 | 🔄 刷新 | ⏰ 每小时自动更新</div>
+    </div>
+
+    <!-- 地区选择弹窗 -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal">
+            <div class="modal-header">📍 选择地区</div>
+            <div class="modal-body">
+                <button class="locate-btn" onclick="locateCurrent()">📍 定位：<span id="locateText">当前地区</span></button>
+                <div class="section-title">▼ 省份 / 自治区 / 直辖市</div>
+                <div class="option-list" id="provinceList"></div>
+                <div class="section-title" id="cityTitle">▼ 城市（请先选择省份）</div>
+                <div class="option-list" id="cityList"></div>
+                <div class="section-title" id="districtTitle">▼ 区/县（请先选择城市）</div>
+                <div class="option-list" id="districtList"></div>
+                <div class="selection-info" id="selectionInfo">当前未选择地区</div>
+            </div>
+            <div class="modal-footer">
+                <button class="modal-btn btn-cancel" onclick="closeSelector()">❌ 取消</button>
+                <button class="modal-btn btn-confirm" onclick="confirmSelection()">✅ 确认选择</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 下载弹窗 -->
+    <div class="modal-overlay" id="downloadModal">
+        <div class="modal" style="max-width: 380px;">
+            <div class="download-modal-content">
+                <div class="download-icon" id="downloadIcon">📦</div>
+                <div class="download-title" id="downloadTitle">正在准备下载...</div>
+                <div class="download-subtitle" id="downloadSubtitle">哈吉米的天气预报 桌面版</div>
+                <div class="download-progress">
+                    <div class="download-progress-bar" id="progressBar"></div>
+                </div>
+                <div class="download-status" id="downloadStatus">正在打包安装文件...</div>
+                <div class="download-complete" id="downloadComplete">
+                    ✅ 下载已开始！请查看浏览器下载列表
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========== 城市数据 ==========
+        const CHINA_REGIONS = {
+            "北京":{"北京":["东城区","西城区","朝阳区","海淀区","丰台区","石景山区","通州区","大兴区","房山区","门头沟区","昌平区","顺义区","平谷区","怀柔区","密云区","延庆区"]},
+            "内蒙古自治区":{"呼和浩特":["新城区","回民区","玉泉区","赛罕区","土默特左旗","托克托县"],"赤峰":["红山区","元宝山区","松山区","阿鲁科尔沁旗","巴林左旗","巴林右旗","林西县","克什克腾旗","翁牛特旗","喀喇沁旗","宁城县","敖汉旗"],"通辽":["科尔沁区","霍林郭勒市","开鲁县"]},
+            "广东":{"广州":["天河区","越秀区","海珠区","荔湾区","白云区"],"深圳":["福田区","罗湖区","南山区","宝安区","龙岗区"]},
+            "浙江":{"杭州":["西湖区","上城区","拱墅区","滨江区"],"宁波":["海曙区","鄞州区","江北区","北仑区"]},
+            "江苏":{"南京":["玄武区","秦淮区","建邺区","鼓楼区"],"苏州":["姑苏区","虎丘区","吴中区","相城区"]},
+            "四川":{"成都":["锦江区","青羊区","金牛区","武侯区"]},
+            "湖北":{"武汉":["江岸区","江汉区","硚口区","汉阳区"]},
+            "山东":{"济南":["历下区","市中区","槐荫区","天桥区"],"青岛":["市南区","市北区","黄岛区","崂山区"]},
+            "上海":{"上海":["黄浦区","徐汇区","长宁区","静安区","浦东新区"]},
+            "重庆":{"重庆":["渝中区","江北区","沙坪坝区","九龙坡区"]},
+            "天津":{"天津":["和平区","河东区","河西区","南开区"]}
+        };
+
+        let state = {
+            province: '北京', city: '北京', district: '朝阳区',
+            selectedProvince: null, selectedCity: null, selectedDistrict: null
+        };
+
+        const saved = localStorage.getItem('weather_region');
+        if (saved) {
+            try { const c = JSON.parse(saved); state.province=c.province; state.city=c.city; state.district=c.district; } catch(e) {}
+        }
+
+        function seededRandom(seed) {
+            let s = seed;
+            return function() { s = (s*1103515245+12345)&0x7fffffff; return s/0x7fffffff; };
+        }
+
+        function getWeatherData(province, city, district) {
+            let seed = 0;
+            (province+city+district).split('').forEach(c => seed += c.charCodeAt(0));
+            const r = seededRandom(seed);
+            const ws = ['晴','多云','阴','小雨','中雨','阵雨'];
+            const wd = ['北风','东北风','东风','东南风','南风','西南风','西风','西北风'];
+            return { temp:Math.floor(r()*20+15), feelsLike:Math.floor(r()*24+13), text:ws[Math.floor(r()*6)], windDir:wd[Math.floor(r()*8)], windScale:Math.floor(r()*5)+1, humidity:Math.floor(r()*60)+30, pressure:Math.floor(r()*20)+1000 };
+        }
+
+        function getForecastData(province, city, district) {
+            let seed = 0;
+            (province+city+district+'forecast').split('').forEach(c => seed += c.charCodeAt(0));
+            const r = seededRandom(seed);
+            const ws = ['晴','多云','阴','小雨','中雨','阵雨'];
+            return Array.from({length:7}, () => ({ tempMax:Math.floor(r()*15+22), tempMin:Math.floor(r()*12+10), textDay:ws[Math.floor(r()*6)] }));
+        }
+
+        const weatherIcons = {'晴':'☀️','多云':'⛅','阴':'☁️','小雨':'🌧️','中雨':'🌧️','阵雨':'⛈️'};
+
+        function updateWeather() {
+            const data = getWeatherData(state.province, state.city, state.district);
+            const forecast = getForecastData(state.province, state.city, state.district);
+            document.getElementById('weatherIcon').textContent = weatherIcons[data.text]||'🌤️';
+            document.getElementById('weatherTemp').textContent = data.temp+'°C';
+            document.getElementById('weatherDesc').textContent = data.text;
+            document.getElementById('weatherDetails').innerHTML = `
+                <div class="detail-item"><span class="detail-label">体感温度</span><span class="detail-value">${data.feelsLike}°</span></div>
+                <div class="detail-item"><span class="detail-label">湿度</span><span class="detail-value">${data.humidity}%</span></div>
+                <div class="detail-item"><span class="detail-label">风力</span><span class="detail-value">${data.windDir} ${data.windScale}级</span></div>
+                <div class="detail-item"><span class="detail-label">气压</span><span class="detail-value">${data.pressure} hPa</span></div>`;
+            const days=['今天','明天','后天','周三','周四','周五','周六'];
+            document.getElementById('forecastContainer').innerHTML = forecast.map((d,i) => `
+                <div class="forecast-card">
+                    <div class="forecast-day">${days[i]}</div>
+                    <div class="forecast-icon">${weatherIcons[d.textDay]||'🌤️'}</div>
+                    <div class="forecast-desc">${d.textDay}</div>
+                    <div class="forecast-temp">${d.tempMax}° ${d.tempMin}°</div>
+                </div>`).join('');
+            updateRegionDisplay();
+            const now = new Date();
+            document.getElementById('updateTime').textContent = `⏰ 更新时间：${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+        }
+
+        function updateRegionDisplay() {
+            const text = state.province===state.city ? `📍 ${state.province} - ${state.district}` : `📍 ${state.province} ${state.city} - ${state.district}`;
+            document.getElementById('regionDisplay').textContent = text;
+            document.getElementById('locateText').textContent = `${state.province} ${state.city} ${state.district}`;
+        }
+
+        // ========== 地区选择 ==========
+        function openSelector() {
+            document.getElementById('modalOverlay').classList.add('active');
+            state.selectedProvince=state.selectedCity=state.selectedDistrict=null;
+            renderProvinces();
+            document.getElementById('cityList').innerHTML='';
+            document.getElementById('districtList').innerHTML='';
+            document.getElementById('cityTitle').textContent='▼ 城市（请先选择省份）';
+            document.getElementById('districtTitle').textContent='▼ 区/县（请先选择城市）';
+            document.getElementById('selectionInfo').textContent='当前未选择地区';
+            document.getElementById('selectionInfo').style.color='gray';
+        }
+
+        function closeSelector() { document.getElementById('modalOverlay').classList.remove('active'); }
+
+        function renderProvinces() {
+            document.getElementById('provinceList').innerHTML = Object.keys(CHINA_REGIONS).map(p =>
+                `<button class="option-btn ${state.selectedProvince===p?'selected':''}" onclick="selectProvince('${p}')">${p}</button>`).join('');
+        }
+
+        function selectProvince(p) {
+            state.selectedProvince=p; state.selectedCity=state.selectedDistrict=null; renderProvinces();
+            document.getElementById('cityList').innerHTML = Object.keys(CHINA_REGIONS[p]).map(c =>
+                `<button class="option-btn ${state.selectedCity===c?'selected':''}" onclick="selectCity('${c}')">${c}</button>`).join('');
+            document.getElementById('districtList').innerHTML='';
+            document.getElementById('cityTitle').textContent=`▼ 城市 - ${p}`;
+            document.getElementById('districtTitle').textContent='▼ 区/县（请先选择城市）';
+            updateSelectionInfo();
+        }
+
+        function selectCity(c) {
+            if(!state.selectedProvince) return;
+            state.selectedCity=c; state.selectedDistrict=null;
+            document.getElementById('cityList').innerHTML = Object.keys(CHINA_REGIONS[state.selectedProvince]).map(x =>
+                `<button class="option-btn ${state.selectedCity===x?'selected':''}" onclick="selectCity('${x}')">${x}</button>`).join('');
+            document.getElementById('districtList').innerHTML = CHINA_REGIONS[state.selectedProvince][c].map(d =>
+                `<button class="option-btn ${state.selectedDistrict===d?'selected':''}" onclick="selectDistrict('${d}')">${d}</button>`).join('');
+            document.getElementById('districtTitle').textContent=`▼ 区/县 - ${c}`;
+            updateSelectionInfo();
+        }
+
+        function selectDistrict(d) {
+            state.selectedDistrict=d;
+            document.getElementById('districtList').innerHTML = CHINA_REGIONS[state.selectedProvince][state.selectedCity].map(x =>
+                `<button class="option-btn ${state.selectedDistrict===x?'selected':''}" onclick="selectDistrict('${x}')">${x}</button>`).join('');
+            updateSelectionInfo();
+        }
+
+        function locateCurrent() { selectProvince(state.province); selectCity(state.city); selectDistrict(state.district); }
+
+        function updateSelectionInfo() {
+            const parts=[state.selectedProvince,state.selectedCity,state.selectedDistrict].filter(Boolean);
+            const info=document.getElementById('selectionInfo');
+            info.textContent=parts.length?`📍 当前选择：${parts.join(' - ')}`:'当前未选择地区';
+            info.style.color=parts.length?'#0078D4':'gray';
+        }
+
+        function confirmSelection() {
+            if(state.selectedProvince&&state.selectedCity&&state.selectedDistrict) {
+                state.province=state.selectedProvince; state.city=state.selectedCity; state.district=state.selectedDistrict;
+                localStorage.setItem('weather_region',JSON.stringify({province:state.province,city:state.city,district:state.district}));
+                closeSelector(); updateWeather();
+            } else {
+                const info=document.getElementById('selectionInfo');
+                info.textContent=!state.selectedProvince?'⚠️ 请选择省份':!state.selectedCity?'⚠️ 请选择城市':'⚠️ 请选择区/县';
+                info.style.color='orange';
+            }
+        }
+
+        document.getElementById('modalOverlay').addEventListener('click',function(e){if(e.target===this)closeSelector();});
+
+        // ========== 下载功能 ==========
+        function startDownload() {
+            document.getElementById('downloadModal').classList.add('active');
+            document.getElementById('downloadIcon').textContent = '📦';
+            document.getElementById('downloadTitle').textContent = '正在准备下载...';
+            document.getElementById('downloadSubtitle').textContent = '哈吉米的天气预报 桌面版';
+            document.getElementById('downloadStatus').textContent = '正在打包安装文件...';
+            document.getElementById('progressBar').style.width = '0%';
+            document.getElementById('downloadComplete').style.display = 'none';
+
+            // 模拟进度条
+            let progress = 0;
+            const progressBar = document.getElementById('progressBar');
+            const downloadStatus = document.getElementById('downloadStatus');
+            const downloadIcon = document.getElementById('downloadIcon');
+            const downloadTitle = document.getElementById('downloadTitle');
+            const downloadComplete = document.getElementById('downloadComplete');
+
+            const steps = [
+                { p: 15, text: '正在收集安装文件...', icon: '📦' },
+                { p: 35, text: '正在配置安装路径...', icon: '⚙️' },
+                { p: 55, text: '正在创建桌面快捷方式...', icon: '🔗' },
+                { p: 75, text: '正在压缩安装包...', icon: '🗜️' },
+                { p: 90, text: '正在生成安装程序...', icon: '🔧' },
+                { p: 100, text: '安装包已准备就绪！', icon: '✅' }
+            ];
+
+            let stepIndex = 0;
+            const interval = setInterval(() => {
+                if (stepIndex < steps.length) {
+                    const step = steps[stepIndex];
+                    progressBar.style.width = step.p + '%';
+                    downloadStatus.textContent = step.text;
+                    downloadIcon.textContent = step.icon;
+                    
+                    if (step.p === 100) {
+                        downloadTitle.textContent = '下载已开始！';
+                        clearInterval(interval);
+                        downloadComplete.style.display = 'block';
+                        downloadStatus.textContent = '文件大小：约 15MB';
+                        
+                        // 触发真实下载
+                        setTimeout(() => {
+                            triggerRealDownload();
+                        }, 500);
+                    }
+                    stepIndex++;
+                }
+            }, 600);
+        }
+
+        function triggerRealDownload() {
+            // 创建一个真正的下载 - 下载我们之前打包的exe文件
+            const link = document.createElement('a');
+            link.href = '哈吉米的天气预报_Setup.exe';
+            link.download = '哈吉米的天气预报_安装包.exe';
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            
+            // 提示用户
+            const downloadComplete = document.getElementById('downloadComplete');
+            
+            try {
+                link.click();
+                downloadComplete.textContent = '✅ 下载已开始！请查看浏览器下载列表';
+            } catch(e) {
+                downloadComplete.textContent = '⚠️ 请右键点击下方按钮，选择"另存为"';
+                // 创建手动下载按钮
+                const manualBtn = document.createElement('a');
+                manualBtn.href = '哈吉米的天气预报_Setup.exe';
+                manualBtn.download = '哈吉米的天气预报_安装包.exe';
+                manualBtn.textContent = '📥 点击手动下载';
+                manualBtn.style.cssText = 'display:block;margin-top:10px;color:#0078D4;text-decoration:underline;cursor:pointer;';
+                document.getElementById('downloadModal').querySelector('.download-modal-content').appendChild(manualBtn);
+            }
+            
+            document.body.removeChild(link);
+        }
+
+        // 点击弹窗外部关闭下载弹窗
+        document.getElementById('downloadModal').addEventListener('click', function(e) {
+            if (e.target === this) this.classList.remove('active');
+        });
+
+        // ========== 小猫动画 ==========
+        function drawCat() {
+            const canvas = document.getElementById('catCanvas');
+            const ctx = canvas.getContext('2d');
+            let breath=0, tail=0;
+
+            function animate() {
+                ctx.clearRect(0,0,100,65);
+                breath+=0.08; tail+=0.06;
+                const bo=Math.sin(breath)*2, ts=Math.sin(tail)*15;
+                ctx.fillStyle='#FFB347'; ctx.strokeStyle='#E8953A'; ctx.lineWidth=2;
+                ctx.beginPath(); ctx.ellipse(60,42+bo,35,16,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+                ctx.beginPath(); ctx.arc(22,38+bo,13,0,Math.PI*2); ctx.fill(); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(14,28+bo); ctx.lineTo(10,16+bo); ctx.lineTo(18,25+bo); ctx.fill();
+                ctx.beginPath(); ctx.moveTo(26,26+bo); ctx.lineTo(32,14+bo); ctx.lineTo(34,28+bo); ctx.fill();
+                ctx.strokeStyle='#5D3A1A'; ctx.lineWidth=2;
+                ctx.beginPath(); ctx.arc(17,35+bo,4,Math.PI,0); ctx.stroke();
+                ctx.beginPath(); ctx.arc(27,35+bo,4,Math.PI,0); ctx.stroke();
+                ctx.fillStyle='#FF8C94'; ctx.beginPath(); ctx.ellipse(22,40+bo,3,2,0,0,Math.PI*2); ctx.fill();
+                ctx.strokeStyle='#5D3A1A'; ctx.lineWidth=1;
+                ctx.beginPath(); ctx.moveTo(22,42+bo); ctx.lineTo(22,45+bo); ctx.stroke();
+                ctx.strokeStyle='#CC8833';
+                ctx.beginPath(); ctx.moveTo(10,39+bo); ctx.lineTo(0,37+bo); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(10,41+bo); ctx.lineTo(0,42+bo); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(34,39+bo); ctx.lineTo(44,37+bo); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(34,41+bo); ctx.lineTo(44,42+bo); ctx.stroke();
+                ctx.fillStyle='#FFB347'; ctx.strokeStyle='#E8953A'; ctx.lineWidth=1;
+                ctx.beginPath(); ctx.ellipse(38,56+bo,7,5,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+                ctx.beginPath(); ctx.ellipse(52,56+bo,7,5,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+                ctx.fillStyle='#FFCC80';
+                ctx.beginPath(); ctx.ellipse(39,57+bo,3,2,0,0,Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.ellipse(53,57+bo,3,2,0,0,Math.PI*2); ctx.fill();
+                ctx.strokeStyle='#FFB347'; ctx.lineWidth=5;
+                ctx.beginPath(); ctx.moveTo(88,46+bo);
+                ctx.quadraticCurveTo(95+Math.sin(ts*1.2)*6,34+bo,100+Math.sin(ts*1.5)*8,20+bo+Math.cos(ts)*4); ctx.stroke();
+                ctx.fillStyle='#FFB347';
+                ctx.beginPath(); ctx.arc(100+Math.sin(ts*1.5)*8,20+bo+Math.cos(ts)*4,4,0,Math.PI*2); ctx.fill();
+                ctx.fillStyle='#AAD4F0';
+                ctx.font='bold 10px "Comic Sans MS"'; ctx.fillText('z',48,10+bo+Math.sin(breath*1.5)*3);
+                ctx.font='bold 12px "Comic Sans MS"'; ctx.fillText('Z',58,2+bo+Math.sin(breath*1.5+1)*3);
+                ctx.font='bold 14px "Comic Sans MS"'; ctx.fillText('Z',68,-6+bo+Math.sin(breath*1.5+2)*3);
+                requestAnimationFrame(animate);
+            }
+            animate();
+        }
+
+        function init() { updateWeather(); drawCat(); setInterval(updateWeather,3600000); }
+        init();
+    </script>
+</body>
+</html>
